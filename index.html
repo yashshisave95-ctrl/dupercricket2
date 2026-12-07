@@ -1,0 +1,170 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>DUPER CRICKET 1</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#14251b;color:white;font-family:Arial;overflow:hidden}
+#game{position:fixed;inset:0}
+canvas{display:block}
+.panel{background:#07131dcc;padding:10px;border-radius:12px;font-weight:bold}
+#top{position:fixed;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;gap:8px}
+#msg{position:fixed;top:22%;left:50%;transform:translateX(-50%);background:#07131dcc;padding:12px;border-radius:12px;text-align:center}
+#controls{position:fixed;bottom:15px;left:10px;right:10px;display:flex;justify-content:space-between;gap:8px}
+button{background:#087b4b;color:white;border:1px solid #fff8;border-radius:13px;padding:15px;font-size:15px;font-weight:bold}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="top">
+ <div class="panel">🏏 DUPER CRICKET 1<br><span id="score">0/0 · 0.0 OV</span></div>
+ <div class="panel" id="cam">THIRD PERSON</div>
+</div>
+<div id="msg">Welcome! Press BOWL</div>
+<div id="controls">
+ <button onclick="bowl()">BOWL</button>
+ <button onclick="changeCam()">CAMERA</button>
+ <button onclick="hit()">SHOT</button>
+ <button onclick="resetGame()">RESET</button>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+let scene,camera,renderer,ball,batterBowler=[];
+let runs=0,wickets=0,balls=0,active=false,hitBall=false;
+let z=-7,cam=0,power=0;
+
+function start(){
+ scene=new THREE.Scene();
+ scene.background=new THREE.Color(0x8bc8ed);
+ camera=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,.1,100);
+ renderer=new THREE.WebGLRenderer({antialias:true});
+ renderer.setSize(innerWidth,innerHeight);
+ renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+ document.getElementById("game").appendChild(renderer.domElement);
+
+ scene.add(new THREE.HemisphereLight(0xffffff,0x45623a,2));
+ let sun=new THREE.DirectionalLight(0xffffff,2);
+ sun.position.set(-10,20,10);
+ scene.add(sun);
+
+ function material(c){return new THREE.MeshStandardMaterial({color:c});}
+
+ let ground=new THREE.Mesh(new THREE.PlaneGeometry(100,100),material(0x238447));
+ ground.rotation.x=-Math.PI/2;
+ scene.add(ground);
+
+ let pitch=new THREE.Mesh(new THREE.BoxGeometry(3,.12,22),material(0xb99a65));
+ pitch.position.y=.06;
+ scene.add(pitch);
+
+ function player(x,z,color,bat){
+  let p=new THREE.Group();
+  p.position.set(x,0,z);
+  scene.add(p);
+  let body=new THREE.Mesh(new THREE.CylinderGeometry(.32,.4,.95,12),material(color));
+  body.position.y=1.25;p.add(body);
+  let head=new THREE.Mesh(new THREE.SphereGeometry(.25,12,12),material(0xc98b5b));
+  head.position.y=1.92;p.add(head);
+  for(let x of [-.18,.18]){
+   let leg=new THREE.Mesh(new THREE.BoxGeometry(.17,.8,.2),material(0x202a39));
+   leg.position.set(x,.4,0);p.add(leg);
+  }
+  if(bat){
+   let b=new THREE.Mesh(new THREE.BoxGeometry(.16,1,.12),material(0xc99a4b));
+   b.position.set(.45,1,.0);p.add(b);
+  }
+  return p;
+ }
+
+ player(0,7,0x1266bd,true);
+ player(0,-7,0xc92c36,false);
+
+ for(let zz of [-9,9]){
+  for(let x of [-1,0,1]){
+   let stump=new THREE.Mesh(new THREE.BoxGeometry(.09,.85,.09),material(0xffffff));
+   stump.position.set(x,.42,zz);scene.add(stump);
+  }
+ }
+ ball=new THREE.Mesh(new THREE.SphereGeometry(.16,16,12),material(0xd51f28));
+ scene.add(ball);ball.visible=false;
+
+ animate();
+}
+
+function bowl(){
+ if(active)return;
+ active=true;hitBall=false;power=0;z=-7;
+ ball.position.set((Math.random()-.5)*.4,1.2,z);
+ ball.visible=true;
+ document.getElementById("msg").textContent="Ball coming! Hit SHOT!";
+}
+
+function hit(){
+ if(!active||hitBall)return;
+ if(z>3&&z<8){
+  hitBall=true;power=z>6?6:4;
+  document.getElementById("msg").textContent="GREAT SHOT!";
+ }else{
+  document.getElementById("msg").textContent="Wait for the ball!";
+ }
+}
+
+function finish(r,w){
+ active=false;ball.visible=false;
+ runs+=r;wickets+=w;balls++;
+ document.getElementById("score").textContent=
+ runs+"/"+wickets+" · "+Math.floor(balls/6)+"."+(balls%6)+" OV";
+ document.getElementById("msg").textContent=
+ w?"WICKET!":r===6?"SIX!":r===4?"FOUR!":"DOT BALL";
+}
+
+function resetGame(){
+ runs=0;wickets=0;balls=0;active=false;
+ ball.visible=false;
+ document.getElementById("score").textContent="0/0 · 0.0 OV";
+ document.getElementById("msg").textContent="New innings! Press BOWL";
+}
+
+function changeCam(){
+ cam=1-cam;
+ document.getElementById("cam").textContent=
+ cam?"BROADCAST CAMERA":"THIRD PERSON";
+}
+
+function animate(){
+ requestAnimationFrame(animate);
+ if(active){
+  if(!hitBall){
+   z+=.18;
+   ball.position.set(0,1.2+Math.sin(z)*.3,z);
+   if(z>9)finish(0,1);
+  }else{
+   ball.position.x+=.09;
+   ball.position.z-=.22;
+   ball.position.y=Math.max(.2,ball.position.y+.08);
+   if(ball.position.z<-15||ball.position.x>12)finish(power,0);
+  }
+ }
+ if(cam===0){
+  camera.position.set(0,7,16);
+  camera.lookAt(0,1,-1);
+ }else{
+  camera.position.set(0,19,24);
+  camera.lookAt(0,0,-1);
+ }
+ renderer.render(scene,camera);
+}
+
+window.addEventListener("resize",()=>{
+ camera.aspect=innerWidth/innerHeight;
+ camera.updateProjectionMatrix();
+ renderer.setSize(innerWidth,innerHeight);
+});
+start();
+</script>
+</body>
+  </html>
+  
